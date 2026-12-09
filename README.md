@@ -1,41 +1,74 @@
-# [ACCS] ResourcePack
+# ACCS Companion
 
-Server-side resource pack compatibility workflow for Minecraft Java 1.21.1. This project is a development build, not a production-ready release.
+ACCS Companion is the server-to-client linking layer for ACCS Minecraft systems. It gives ACCS a reliable connection between the server and a compatible Fabric client so features that need coordinated server and client behavior can be implemented cleanly.
 
-The normal verification flow uses an optional client companion for the custom ACCS modpack:
+Companion is part of the ACCS project. ACCS remains responsible for server features and authoritative game state. Companion carries the information the client needs to present those features locally while keeping decisions and protected data on the server.
 
-- **Translation marker:** on join, the ACCS client companion automatically reads only `accs.resourcepack.version` from Minecraft's active language table and returns its value. Players are informed which key is checked. No pack is sent during normal joins.
-- **Optional recovery:** `/resourcepack delivery` can still request Minecraft's standard server pack when a player needs it. It is not used by normal verification or joining.
+## What Companion does
 
-On a Velocity network, the hub remains unrestricted. Access to configured protected servers fails closed until the proxy receives an authenticated successful marker status from the trusted Paper hub. Verification state is connection-scoped and cleared on disconnect.
+Companion currently provides the connection used by ACCS features such as:
 
-## Modules
+- VirtualCC balance synchronization from the server to the client.
+- Client-side rendering of the VirtualCC balance.
+- Server-authoritative keep-inventory status rendered by the client.
+- Resource-pack compatibility checks and version handshakes.
+- Communication used to protect ACCS backend servers behind the Velocity proxy.
 
-- `common`: version validation, connection session registry, marker-check protocol, and authenticated backend protocol.
-- `fabric`: server commands plus client companion entrypoint for the marker request/response and optional pack delivery.
-- `paper`: automatic hub check, manual reverification/recovery commands, optional standard pack delivery, and authenticated report to Velocity.
-- `velocity`: hub routing, protected-server enforcement, `/play`, `/hub`, `/resourcepack`, and trusted backend message validation.
+The client receives state from the server. It does not have authority to change a player's balance, keep-inventory state, or server permissions.
 
-## Current implementation limits
+## Why Companion is split across three platforms
 
-The client response is cooperative evidence, not tamper-proof attestation; a modified client can spoof it. All three modules compile and package, but live Minecraft integration is still pending; see [Testing](docs/TESTING.md) and [Project status](PROJECT_STATUS.md).
+Companion is distributed across Fabric, Paper, and Velocity because each platform has a different job in the ACCS network.
 
-## Resource marker
+### Fabric
 
-Place this entry in the ACCS pack at `assets/accs/lang/en_us.json`:
+The Fabric platform contains the combined Companion mod. It is used on Fabric backend servers, where ACCS systems and authoritative state run, and on Fabric clients, where Companion receives server state and renders client-side features.
 
-```json
-{
-  "accs.resourcepack.version": "1.0.0"
-}
+The Fabric client and server communicate through Companion custom network payloads and the resource-pack handshake protocol.
+
+### Paper
+
+The Paper platform provides the ACCS hub-side integration. It handles Paper server responsibilities for resource-pack compatibility, player status, and the client connection flow.
+
+### Velocity
+
+The Velocity platform provides the proxy-side integration. It is responsible for connection routing and compatibility checks before players are allowed to reach protected ACCS backend servers.
+
+## Current scope
+
+Companion is currently an ACCS-specific implementation developed alongside ACCS VirtualCC and the ACCS resource-pack system. Its protocol, payload identifiers, configuration, and platform integrations may change during development.
+
+Companion is not yet released as a general-purpose public protocol foundation. The long-term goal is to make the server-to-client connection layer reusable so other developers can build compatible systems with it. That broader protocol design and public release will happen later.
+
+## Building
+
+The project requires Java 21.
+
+Use the included Gradle wrapper:
+
+```powershell
+.\\gradlew.bat build
 ```
 
-The sample pack metadata uses resource pack format 34 for Minecraft 1.21.1, as stated in [Mojang's Java 1.21 release notes](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-21).
+For the Fabric mod JAR:
 
-## Build
+```powershell
+.\\gradlew.bat remapJar
+```
 
-Use Java 21 and the included Gradle Wrapper. The module-specific offline commands and dependency limits are in [Development](docs/DEVELOPMENT.md).
+Paper and Velocity are built from their respective platform projects. Generated build outputs are not part of the clean source snapshots.
 
-## Safety and privacy
+## Relationship to ACCS
 
-The client check reads and reports only the ACCS marker automatically on join. It does not enumerate mods, collect device information, or bypass client privacy protections. The client-reported marker is cooperative compatibility evidence, not cryptographic attestation; a modified client can spoof it.
+ACCS is the feature and server system. Companion is the connection and client-presentation layer that lets ACCS extend those features to a compatible client.
+
+```
+ACCS server systems
+        |
+        v
+Companion server communication
+        |
+        v
+Companion client presentation
+```
+
