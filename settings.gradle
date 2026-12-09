@@ -6,9 +6,5 @@ pluginManagement {
     }
 }
 
-rootProject.name = 'accs-resourcepack'
-include 'common', 'paper', 'velocity'
-def requested = gradle.startParameter.taskNames
-if (requested.isEmpty() || requested.any { it == 'build' || it == 'check' || it.contains('fabric') || it.contains('verifyAll') }) {
-    include 'fabric'
-}
+rootProject.name = 'accscompanion-velocity'
+include 'common', 'velocity'
