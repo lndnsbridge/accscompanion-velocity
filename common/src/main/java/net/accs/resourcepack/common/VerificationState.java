@@ -1,0 +1,6 @@
+package net.accs.resourcepack.common;
+
+public enum VerificationState {
+    UNVERIFIED, AWAITING_CONSENT, PENDING, VERIFIED, OUTDATED, VERSION_MISMATCH,
+    MISSING, TIMEOUT, INCONCLUSIVE, ERROR, BYPASSED
+}

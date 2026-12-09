@@ -1,0 +1,7 @@
+{
+  "id": "accs-companion",
+  "name": "ACCSCompanion",
+  "version": "${version}",
+  "main": "net.accs.resourcepack.velocity.ResourcePackVelocity",
+  "description": "Connection-scoped ACCS Companion resource pack verification and routing."
+}

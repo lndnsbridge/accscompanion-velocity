@@ -1,0 +1,22 @@
+plugins { id 'base' }
+
+allprojects {
+    group = 'net.accs.resourcepack'
+    version = '1.2.0'
+    repositories {
+        maven { url = 'https://maven.fabricmc.net/' }
+        mavenCentral()
+        maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+    }
+}
+
+subprojects {
+    tasks.withType(JavaCompile).configureEach {
+        options.release = 21
+        options.encoding = 'UTF-8'
+    }
+}
+
+tasks.register('verifyAll') {
+    dependsOn subprojects.collect { "${it.path}:build" }
+}

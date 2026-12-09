@@ -1,0 +1,20 @@
+plugins { id 'java' }
+
+dependencies {
+    compileOnly 'com.velocitypowered:velocity-api:3.4.0-SNAPSHOT'
+    implementation project(':common')
+}
+
+java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
+
+tasks.named('jar') {
+    dependsOn ':common:classes'
+    from project(':common').sourceSets.main.output
+}
+
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('velocity-plugin.json') { expand 'version': project.version }
+}
+
+tasks.named('jar') { archiveFileName = "[ACCS] Companion Velocity ${project.version}.jar" }

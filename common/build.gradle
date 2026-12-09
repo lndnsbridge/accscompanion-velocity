@@ -1,0 +1,11 @@
+plugins { id 'java-library' }
+
+java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
+
+tasks.register('verificationTest', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'net.accs.resourcepack.common.VerificationCoreTest'
+}
+
+tasks.named('check') { dependsOn 'verificationTest' }
