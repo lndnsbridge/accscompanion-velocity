@@ -8,16 +8,16 @@ Companion currently provides:
 
 - server-authoritative VirtualCC balance synchronization and client-side balance rendering;
 - server-authoritative keep-inventory status rendered as a client potion effect;
-- automatic resource pack prefetching, integrity checking, activation, and version verification;
+- mandatory resource pack downloading, integrity checking, activation, and version verification;
 - connection checks before protected ACCS backend access.
 
-The client can display received state and manage the published resource pack. It cannot change a player's balance, keep-inventory setting, permissions, or required resource pack version.
+The client can display received state and manage the published resource pack. The ACCS pack stays enabled for the entire modpack session and is restored automatically if it is removed from Minecraft's enabled pack list. The client cannot change a player's balance, keep-inventory setting, permissions, or required resource pack version.
 
 ## Why Companion has three platforms
 
 ### Fabric
 
-The Fabric project produces one Minecraft 1.21.1 mod JAR for Fabric servers and Fabric clients. On a server it sends authoritative state and starts the resource pack handshake. On a client it receives state, renders Companion features, prefetches resource pack updates, activates the pack for ACCS, and reports the active marker.
+The Fabric project produces one Minecraft 1.21.1 mod JAR for Fabric servers and Fabric clients. On a server it sends authoritative state and starts the resource pack handshake. On a client it receives state, renders Companion features, installs and keeps the current ACCS resource pack enabled, and reports the active marker.
 
 ### Paper
 
@@ -30,13 +30,14 @@ The Velocity project runs at the network boundary. It routes the Companion hands
 ## Resource pack flow
 
 1. The publishing service accepts a resource pack ZIP and version string.
-2. On Minecraft startup, Companion Client reads `config/ACCS/companion-client.properties` and prefetches the current pack without enabling it.
-3. The first successful ACCS connection remembers the server's manifest URL for future launches. A modpack can set `resource-pack-manifest-url` in advance so the first launch can prefetch too.
-4. When an ACCS server sends the Companion offer, the client verifies the manifest and cached ZIP, enables the pack, and reloads Minecraft resources.
-5. Companion Server verifies the active `accs.resourcepack.version` marker.
-6. When the client disconnects, Companion disables the pack while retaining the verified ZIP for the next connection.
+2. On Minecraft startup, Companion Client reads `config/ACCS/companion-client.properties` and requests the current manifest.
+3. If the manifest's verified ZIP is already in Minecraft's `resourcepacks` folder, Companion enables it. Otherwise, Companion downloads it into that folder, verifies its size, SHA-256, structure, and version marker, then enables it.
+4. Companion saves the pack in Minecraft's enabled resource pack options and reloads resources immediately when the active version changes.
+5. During the whole game session, Companion restores the pack if it is unchecked or its ZIP is removed. Disconnecting from a server does not disable it.
+6. When an ACCS server sends a manifest offer, the client repeats the same check so a newly published version is installed before it reports ready.
+7. Companion Server verifies the active `accs.resourcepack.version` marker.
 
-Minecraft cannot keep a disabled resource pack fully loaded in the active resource manager. Startup prefetching removes the download wait, but activating the pack for ACCS still requires a Minecraft resource reload.
+For first-launch installation, the ACCS modpack must ship `config/ACCS/companion-client.properties` with `resource-pack-manifest-url` set to the uploader's public manifest URL. After a successful server-provided offer, Companion can remember that URL for later launches.
 
 ## Building
 

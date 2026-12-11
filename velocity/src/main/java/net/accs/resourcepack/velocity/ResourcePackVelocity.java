@@ -47,7 +47,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
-@com.velocitypowered.api.plugin.Plugin(id = "accs-companion", name = "ACCSCompanion", version = "1.3.1")
+@com.velocitypowered.api.plugin.Plugin(id = "accs-companion", name = "ACCSCompanion", version = "1.3.2")
 public final class ResourcePackVelocity {
     private static final ChannelIdentifier CHANNEL = MinecraftChannelIdentifier.from("accs:resourcepack");
     private static final ChannelIdentifier MARKER_CHANNEL = MinecraftChannelIdentifier.from("accs:rp_check");

@@ -6,7 +6,7 @@ Prepared 2026-12-08 from the current checkout and recent implementation history.
 
 - **Project:** `[ACCS] ResourcePack`
 - **Checkout:** ACCS Companion Velocity source repository
-- **Build version:** `1.3.1`
+- **Build version:** `1.3.2`
 - **Minecraft:** Java Edition 1.21.1
 - **Java:** 21
 - **Modules:** `common`, `fabric`, `paper`, `velocity`
