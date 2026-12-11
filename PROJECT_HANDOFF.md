@@ -5,8 +5,8 @@ Prepared 2026-12-08 from the current checkout and recent implementation history.
 ## 1. Project identity and objective
 
 - **Project:** `[ACCS] ResourcePack`
-- **Checkout:** `C:\Users\londo\Desktop\ACCS ChatGPT\accs-resourcepack`
-- **Build version:** `1.0.0` development preview
+- **Checkout:** ACCS Companion Velocity source repository
+- **Build version:** `1.3.0`
 - **Minecraft:** Java Edition 1.21.1
 - **Java:** 21
 - **Modules:** `common`, `fabric`, `paper`, `velocity`

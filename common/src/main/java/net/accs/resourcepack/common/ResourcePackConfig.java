@@ -24,9 +24,8 @@ public record ResourcePackConfig(String translationKey, String requiredVersion, 
             throw new IllegalArgumentException("timeoutMillis must be 250..60000");
         if (maxRetries < 0 || maxRetries > 5)
             throw new IllegalArgumentException("maxRetries must be 0..5");
-        if (downloadUri != null && (!"https".equalsIgnoreCase(downloadUri.getScheme())
-                || downloadUri.getHost() == null))
-            throw new IllegalArgumentException("downloadUri must use HTTPS");
+        if (downloadUri != null && !isAllowedDownloadUri(downloadUri))
+            throw new IllegalArgumentException("downloadUri must use HTTPS, except for loopback development URLs");
     }
 
     public boolean accepts(String version) {
@@ -49,6 +48,15 @@ public record ResourcePackConfig(String translationKey, String requiredVersion, 
             }
         } catch (NumberFormatException ignored) { return false; }
         return false;
+    }
+
+    public static String validatePublishedVersion(String value) { return validateVersion(value, "publishedVersion"); }
+
+    private static boolean isAllowedDownloadUri(URI uri) {
+        if (uri.getHost() == null) return false;
+        if ("https".equalsIgnoreCase(uri.getScheme())) return true;
+        return "http".equalsIgnoreCase(uri.getScheme())
+                && ("127.0.0.1".equals(uri.getHost()) || "localhost".equalsIgnoreCase(uri.getHost()));
     }
 
     private static String validateVersion(String value, String field) {

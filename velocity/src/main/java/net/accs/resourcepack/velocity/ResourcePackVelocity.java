@@ -18,6 +18,8 @@ import com.velocitypowered.api.proxy.messages.MinecraftChannelIdentifier;
 import com.velocitypowered.api.proxy.server.RegisteredServer;
 import net.accs.resourcepack.common.BackendStatusProtocol;
 import net.accs.resourcepack.common.MarkerCheckProtocol;
+import net.accs.resourcepack.common.PackDistributionProtocol;
+import net.accs.resourcepack.common.PublishedPackManifest;
 import net.accs.resourcepack.common.ConnectionSession;
 import net.accs.resourcepack.common.ResourcePackConfig;
 import net.accs.resourcepack.common.ResourcePackConfigKeys;
@@ -32,6 +34,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -43,10 +47,11 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
-@com.velocitypowered.api.plugin.Plugin(id = "accs-resourcepack", name = "ACCSResourcePack", version = "1.0.0")
+@com.velocitypowered.api.plugin.Plugin(id = "accs-companion", name = "ACCSCompanion", version = "1.3.0")
 public final class ResourcePackVelocity {
     private static final ChannelIdentifier CHANNEL = MinecraftChannelIdentifier.from("accs:resourcepack");
     private static final ChannelIdentifier MARKER_CHANNEL = MinecraftChannelIdentifier.from("accs:rp_check");
+    private static final ChannelIdentifier DISTRIBUTION_CHANNEL = MinecraftChannelIdentifier.from("accs:pack_distribution");
     private final ProxyServer proxy;
     private final Logger logger;
     private final Path dataDirectory;
@@ -59,6 +64,9 @@ public final class ResourcePackVelocity {
     private Set<String> protectedServers;
     private Set<String> trustedServers;
     private boolean autoTransfer;
+    private URI manifestUri;
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
+            .followRedirects(HttpClient.Redirect.NORMAL).build();
 
     @Inject
     public ResourcePackVelocity(ProxyServer proxy, Logger logger,
@@ -76,10 +84,13 @@ public final class ResourcePackVelocity {
         }
         proxy.getChannelRegistrar().register(CHANNEL);
         proxy.getChannelRegistrar().register(MARKER_CHANNEL);
+        proxy.getChannelRegistrar().register(DISTRIBUTION_CHANNEL);
         registerCommand("resourcepack", new ResourcePackCommand());
         registerCommand("play", new PlayCommand());
         registerCommand("hub", new HubCommand());
         proxy.getEventManager().register(this, this);
+        refreshManifest();
+        proxy.getScheduler().buildTask(this, this::refreshManifest).repeat(Duration.ofMinutes(5)).schedule();
         logger.info("ACCS ResourcePack enabled; protected servers: {}", protectedServers);
     }
 
@@ -93,6 +104,7 @@ public final class ResourcePackVelocity {
             properties.setProperty("protected-servers", "main");
             properties.setProperty("trusted-verification-servers", "hub");
             properties.setProperty("required-version", "1.0.0");
+            properties.setProperty("manifest-url", "");
             properties.setProperty("auto-transfer", "true");
             properties.setProperty("shared-secret", "");
             try (OutputStream out = Files.newOutputStream(path)) {
@@ -108,6 +120,19 @@ public final class ResourcePackVelocity {
         trustedServers = csv(properties.getProperty("trusted-verification-servers", "hub"));
         autoTransfer = Boolean.parseBoolean(properties.getProperty("auto-transfer", "true"));
         secret = properties.getProperty("shared-secret", "").trim();
+        String manifest = properties.getProperty("manifest-url", "").trim();
+        manifestUri = manifest.isEmpty() ? null : URI.create(manifest);
+    }
+
+    private void refreshManifest() {
+        if (manifestUri == null) return;
+        PublishedPackManifest.fetch(http, manifestUri).whenComplete((manifest, failure) -> {
+            if (failure != null) logger.warn("Could not refresh the ACCS Companion resource pack manifest: {}", failure.getMessage());
+            else {
+                requiredVersion = manifest.version();
+                logger.info("ACCS Companion requires published resource pack version {}", requiredVersion);
+            }
+        });
     }
 
     private static Set<String> csv(String raw) {
@@ -214,6 +239,28 @@ public final class ResourcePackVelocity {
         } else {
             event.setResult(PluginMessageEvent.ForwardResult.handled());
         }
+    }
+
+    @Subscribe
+    public void onDistributionPacket(PluginMessageEvent event) {
+        if (!DISTRIBUTION_CHANNEL.equals(event.getIdentifier())) return;
+        PackDistributionProtocol.Message message;
+        try { message = PackDistributionProtocol.decode(event.getData()); }
+        catch (IllegalArgumentException exception) {
+            event.setResult(PluginMessageEvent.ForwardResult.handled());
+            return;
+        }
+        if (event.getSource() instanceof ServerConnection backend) {
+            String sourceName = backend.getServerInfo().getName().toLowerCase(java.util.Locale.ROOT);
+            boolean valid = trustedServers.contains(sourceName) && sourceName.equalsIgnoreCase(hub)
+                    && message.kind() == PackDistributionProtocol.OFFER;
+            event.setResult(valid ? PluginMessageEvent.ForwardResult.forward() : PluginMessageEvent.ForwardResult.handled());
+        } else if (event.getSource() instanceof Player) {
+            boolean valid = event.getTarget() instanceof ServerConnection backend
+                    && name(backend.getServer()).equalsIgnoreCase(hub)
+                    && (message.kind() == PackDistributionProtocol.READY || message.kind() == PackDistributionProtocol.FAILED);
+            event.setResult(valid ? PluginMessageEvent.ForwardResult.forward() : PluginMessageEvent.ForwardResult.handled());
+        } else event.setResult(PluginMessageEvent.ForwardResult.handled());
     }
 
     @Subscribe
